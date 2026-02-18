@@ -1,0 +1,281 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Send, Sparkles, User, Palette, Scissors, Shirt, Clock, BookOpen, RotateCcw, Lightbulb } from 'lucide-react';
+
+// --- Types ---
+interface Message {
+  id: string;
+  sender: 'user' | 'bot';
+  text: string;
+  imageKeyword?: string; // สำหรับแสดงรูป placeholder (ถ้ามี)
+  timestamp: Date;
+}
+
+interface FashionTopic {
+  keywords: string[];
+  response: string;
+  category: 'history' | 'technical' | 'modern' | 'concept';
+}
+
+// --- Knowledge Base (คลังความรู้แฟชั่น) ---
+const fashionKnowledge: Record<string, FashionTopic> = {
+  // --- ยุคโบราณ ---
+  ancient_egypt: {
+    keywords: ['egypt', 'อียิปต์', 'โบราณ', 'ลินิน', 'kalasiris'],
+    response: "🏛 **แฟชั่นยุคอียิปต์โบราณ (3000 BC - 300 BC)**\n\nจุดเด่นคือการใช้ผ้า **ลินิน (Linen)** สีขาวเป็นหลักเนื่องจากอากาศร้อน\n- **Kalasiris:** ชุดกระโปรงยาวทรงตรงของผู้หญิง อาจมีสายเดี่ยวหรือเกาะอก\n- **Schenti:** ผ้านุ่งคล้ายกระโปรงสั้นของผู้ชาย\n- **เครื่องประดับ:** เน้นสีทอง เทอร์ควอยซ์ และ Lapis Lazuli ขนาดใหญ่เพื่อแสดงฐานะ",
+    category: 'history'
+  },
+  greece_rome: {
+    keywords: ['greece', 'rome', 'กรีก', 'โรมัน', 'draping', 'toga', 'chiton'],
+    response: "🏛 **แฟชั่นยุคกรีกและโรมัน**\n\nเน้นศิลปะการจับจีบผ้า (**Draping**) โดยไม่ต้องตัดเย็บที่ซับซ้อน\n- **Chiton:** ชุดพื้นฐานของชาวกรีก ทำจากผ้าผืนเดียวจับจีบและกลัดด้วยเข็มกลัด\n- **Toga:** ผ้าห่มคลุมตัวขนาดใหญ่ของชาวโรมัน ใช้เฉพาะพลเมืองชาย บ่งบอกสถานะทางสังคม\n- **Himation:** ผ้าคลุมไหล่ที่สวมทับอีกชั้น",
+    category: 'history'
+  },
+  // --- ยุคกลาง & เรเนซองส์ ---
+  renaissance: {
+    keywords: ['renaissance', 'เรเนซองส์', 'corset', 'ruff', 'คอร์เซ็ต'],
+    response: "🎨 **ยุคเรเนซองส์ (14th - 17th Century)**\n\nยุคแห่งความหรูหราและการปฏิรูปศิลปะ\n- **Silhouette:** เน้นสัดส่วนที่เกินจริง เอวคอดกิ่วด้วย **Corset** และกระโปรงสุ่มไก่ที่กว้างมาก\n- **Ruff:** คอปกจีบพับเป็นวงกลมรอบคอ (ยิ่งใหญ่ยิ่งดูรวย)\n- **วัสดุ:** กำมะหยี่ ผ้าไหมปักดิ้นทอง และลูกไม้",
+    category: 'history'
+  },
+  // --- ยุคศตวรรษที่ 20 ---
+  twenties: {
+    keywords: ['1920', 'flapper', 'jazz', 'chanel', 'coco', 'ยี่สิบ'],
+    response: "💃 **1920s: The Flapper Era**\n\nยุคหลังสงครามโลกครั้งที่ 1 ที่สตรีเริ่มปลดแอกตัวเอง\n- **Silhouette:** ทรงตรง (Tubular) ไม่เน้นเอว กระโปรงสั้นระดับเข่า\n- **Style:** ผมบ็อบสั้น (Bob cut), หมวก Cloche, ชุดแต่งเลื่อมระยิบระยับ\n- **Designer:** Coco Chanel ผู้ปฏิวัติวงการด้วย 'Little Black Dress' และการนำผ้า Jersey มาใช้",
+    category: 'history'
+  },
+  fifties: {
+    keywords: ['1950', 'new look', 'dior', 'rockabilly', 'ห้าสิบ'],
+    response: "👗 **1950s: The New Look**\n\nหลังจากความขาดแคลนในสงครามโลกครั้งที่ 2 Christian Dior ได้นำเสนอ 'New Look'\n- **Silhouette:** ไหล่ลาด เอวคอดกิ่ว (Wasp waist) และกระโปรงบานฟูฟ่องโดยใช้ผ้าปริมาณมาก\n- **Teenage Fashion:** เริ่มเกิดวัฒนธรรมวัยรุ่น เช่น Greasers และ Poodle Skirts",
+    category: 'history'
+  },
+  // --- ยุคปัจจุบัน & คำศัพท์ ---
+  haute_couture: {
+    keywords: ['haute couture', 'couture', 'โอต์กูตูร์', 'ตัดเย็บชั้นสูง'],
+    response: "✨ **Haute Couture (โอต์-กู-ตูร์)**\n\nหมายถึง 'การตัดเย็บชั้นสูง' ในภาษาฝรั่งเศส\n- ต้องเป็นเสื้อผ้าที่ตัดเย็บด้วยมือ (Hand-made) เกือบทั้งหมด\n- ตัดเย็บเฉพาะบุคคล (Custom-fitted)\n- ใช้วัสดุคุณภาพสูงสุดและใช้เวลาทำนานหลายร้อยชั่วโมง\n- แบรนด์ต้องได้รับการรับรองจากสมาคมในฝรั่งเศสเท่านั้นถึงจะใช้คำนี้ได้",
+    category: 'technical'
+  },
+  color_theory: {
+    keywords: ['color', 'theory', 'สี', 'ทฤษฎีสี', 'pantone', 'tone'],
+    response: "🎨 **ทฤษฎีสี (Color Theory) ในแฟชั่น**\n\n- **Monochromatic:** การแต่งกายด้วยสีเดียวกันแต่ไล่เฉด (เข้ม-อ่อน)\n- **Complementary:** การจับคู่สีตรงข้าม (เช่น แดง-เขียว) ให้ลุคที่โดดเด่น\n- **Analogous:** สีที่อยู่ติดกันในวงล้อสี (เช่น ฟ้า-น้ำเงิน-ม่วง) ให้ความรู้สึกกลมกลืน\n- **Warm/Cool Tone:** การเลือกสีให้เข้ากับ Undertone ของผิวผู้สวมใส่",
+    category: 'technical'
+  },
+  fabric: {
+    keywords: ['fabric', 'textile', 'ผ้า', 'ใย', 'silk', 'cotton'],
+    response: "🧵 **ความรู้เรื่องผ้า (Textiles)**\n\n1. **เส้นใยธรรมชาติ:**\n   - **Cotton:** ระบายอากาศดี ยับง่าย\n   - **Silk:** หรูหรา เงางาม ทิ้งตัวสวย แต่ดูแลยาก\n   - **Wool:** อบอุ่น ยืดหยุ่นได้ดี\n2. **เส้นใยสังเคราะห์:**\n   - **Polyester:** ทนทาน ไม่ยับง่าย ราคาถูก\n   - **Nylon:** เหนียว ยืดหยุ่น ใช้ทำถุงน่อง/ชุดกีฬา",
+    category: 'technical'
+  },
+  sustainable: {
+    keywords: ['sustainable', 'eco', 'fast fashion', 'ยั่งยืน', 'รีไซเคิล'],
+    response: "🌿 **Sustainable Fashion (แฟชั่นยั่งยืน)**\n\nแนวคิดที่มาตอบโต้ Fast Fashion ที่สร้างขยะมหาศาล\n- เน้นใช้วัสดุที่เป็นมิตรต่อโลก (Organic Cotton, Recycled Polyester)\n- กระบวนการผลิตที่ลดการใช้น้ำและสารเคมี\n- **Upcycling:** การนำเสื้อผ้าเก่ามาดัดแปลงเป็นชุดใหม่\n- **Slow Fashion:** การซื้อน้อยแต่เน้นคุณภาพ ใส่ได้นาน",
+    category: 'modern'
+  }
+};
+
+const defaultResponse = {
+  text: "ขออภัยค่ะ ดิฉันยังไม่มีข้อมูลเจาะจงในหัวข้อนั้น 😅\n\nลองถามเกี่ยวกับหัวข้อเหล่านี้ไหมคะ:\n- **ประวัติศาสตร์:** 'แฟชั่นยุค 1920', 'ชุดอียิปต์โบราณ', 'ยุคเรเนซองส์'\n- **ความรู้:** 'Haute Couture คืออะไร', 'ทฤษฎีสี', 'ชนิดของผ้า'\n- **เทรนด์:** 'Sustainable Fashion'",
+};
+
+// --- Components ---
+
+const ChatMessage: React.FC<{ message: Message }> = ({ message }) => {
+  const isBot = message.sender === 'bot';
+
+  return (
+    <div className={`flex w-full mb-6 ${isBot ? 'justify-start' : 'justify-end'}`}>
+      <div className={`flex max-w-[85%] md:max-w-[75%] ${isBot ? 'flex-row' : 'flex-row-reverse'}`}>
+        
+        {/* Avatar */}
+        <div className={`flex-shrink-0 h-10 w-10 rounded-full flex items-center justify-center mx-2 border shadow-sm
+          ${isBot ? 'bg-rose-950 border-rose-900 text-rose-100' : 'bg-white border-slate-200 text-slate-600'}`}>
+          {isBot ? <Sparkles size={18} /> : <User size={18} />}
+        </div>
+
+        {/* Bubble */}
+        <div className={`flex flex-col p-4 rounded-2xl shadow-sm text-sm md:text-base leading-relaxed
+          ${isBot 
+            ? 'bg-white border border-rose-100 text-slate-800 rounded-tl-none font-serif' 
+            : 'bg-rose-950 text-rose-50 rounded-tr-none'}`}>
+          
+          <div className="whitespace-pre-wrap">
+            {message.text}
+          </div>
+
+          <div className={`text-[10px] mt-2 opacity-60 text-right ${isBot ? 'text-slate-400' : 'text-rose-200'}`}>
+            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const SuggestionChip: React.FC<{ label: string; onClick: () => void; icon?: React.ReactNode }> = ({ label, onClick, icon }) => (
+  <button 
+    onClick={onClick}
+    className="flex items-center gap-2 px-4 py-2 bg-white border border-rose-100 rounded-full text-rose-900 text-sm hover:bg-rose-50 hover:border-rose-300 transition-all shadow-sm whitespace-nowrap"
+  >
+    {icon}
+    {label}
+  </button>
+);
+
+// --- Main App ---
+
+export default function FashionBot() {
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: '1',
+      sender: 'bot',
+      text: 'ยินดีต้อนรับสู่โลกแห่งแฟชั่นค่ะ! 💃✨\n\nดิฉันคือ Personal Stylist & Historian ของคุณ ถามได้ทุกเรื่องตั้งแต่ประวัติศาสตร์เครื่องแต่งกายยุคโบราณ ไปจนถึงเทรนด์รักษ์โลกในปัจจุบันเลยค่ะ',
+      timestamp: new Date(),
+    }
+  ]);
+  const [input, setInput] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isTyping]);
+
+  const generateResponse = (text: string) => {
+    const lowerText = text.toLowerCase();
+    
+    // Simple Keyword Matching
+    for (const key in fashionKnowledge) {
+      if (fashionKnowledge[key].keywords.some(keyword => lowerText.includes(keyword))) {
+        return fashionKnowledge[key].response;
+      }
+    }
+    return defaultResponse.text;
+  };
+
+  const handleSend = async (text: string = input) => {
+    if (!text.trim()) return;
+
+    // 1. User Message
+    const userMsg: Message = {
+      id: Date.now().toString(),
+      sender: 'user',
+      text: text,
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, userMsg]);
+    setInput('');
+    setIsTyping(true);
+
+    // 2. Bot Response Simulation
+    setTimeout(() => {
+      const responseText = generateResponse(text);
+      
+      const botMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        sender: 'bot',
+        text: responseText,
+        timestamp: new Date(),
+      };
+      
+      setMessages(prev => [...prev, botMsg]);
+      setIsTyping(false);
+    }, 800 + Math.random() * 500); 
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-screen bg-[#fdfbfb] font-sans text-slate-800">
+      
+      {/* Header */}
+      <header className="bg-white border-b border-rose-100 px-6 py-4 flex items-center justify-between shadow-sm z-10 sticky top-0">
+        <div className="flex items-center gap-3">
+          <div className="bg-rose-950 p-2 rounded-full text-rose-50 shadow-md">
+            <Scissors size={20} />
+          </div>
+          <div>
+            <h1 className="font-serif font-bold text-xl text-rose-950 tracking-wide">FASHION GURU</h1>
+            <p className="text-[10px] text-rose-400 font-medium uppercase tracking-widest">
+              History & Design Assistant
+            </p>
+          </div>
+        </div>
+        <button 
+          onClick={() => setMessages([messages[0]])} 
+          className="text-rose-300 hover:text-rose-600 p-2 rounded-full transition-colors"
+          title="Restart Session"
+        >
+          <RotateCcw size={20} />
+        </button>
+      </header>
+
+      {/* Chat Area */}
+      <main className="flex-1 overflow-y-auto p-4 md:p-6 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+        <div className="max-w-2xl mx-auto">
+          {messages.map(msg => (
+            <ChatMessage key={msg.id} message={msg} />
+          ))}
+          
+          {isTyping && (
+            <div className="flex justify-start w-full mb-6">
+              <div className="bg-white border border-rose-100 p-4 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-1 ml-14">
+                <span className="w-1.5 h-1.5 bg-rose-400 rounded-full animate-bounce"></span>
+                <span className="w-1.5 h-1.5 bg-rose-400 rounded-full animate-bounce delay-150"></span>
+                <span className="w-1.5 h-1.5 bg-rose-400 rounded-full animate-bounce delay-300"></span>
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+      </main>
+
+      {/* Footer / Input */}
+      <footer className="bg-white border-t border-rose-100 p-4 pb-6 z-10">
+        <div className="max-w-2xl mx-auto space-y-4">
+          
+          {/* Quick Topics */}
+          {!input && messages.length < 5 && (
+            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+              <SuggestionChip icon={<Clock size={14}/>} label="แฟชั่นยุค 1920s" onClick={() => handleSend("แฟชั่นยุค 1920 เป็นยังไง")} />
+              <SuggestionChip icon={<BookOpen size={14}/>} label="อียิปต์โบราณ" onClick={() => handleSend("เสื้อผ้าสมัยอียิปต์โบราณ")} />
+              <SuggestionChip icon={<Palette size={14}/>} label="ทฤษฎีสี" onClick={() => handleSend("สอนเรื่องทฤษฎีสีหน่อย")} />
+              <SuggestionChip icon={<Shirt size={14}/>} label="Haute Couture" onClick={() => handleSend("Haute Couture คืออะไร")} />
+            </div>
+          )}
+
+          <div className="relative flex items-end gap-2 bg-rose-50/50 p-2 rounded-xl border border-rose-100 focus-within:border-rose-400 focus-within:ring-2 focus-within:ring-rose-100 transition-all">
+            <textarea
+              className="w-full bg-transparent border-none focus:ring-0 text-slate-800 placeholder-rose-300 resize-none py-3 px-3 min-h-[50px] max-h-[120px]"
+              placeholder="ถามเรื่องแฟชั่นได้เลยค่ะ..."
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+            />
+            <button
+              onClick={() => handleSend()}
+              disabled={!input.trim() || isTyping}
+              className={`p-3 rounded-lg mb-[2px] transition-all duration-300 flex-shrink-0
+                ${input.trim() && !isTyping 
+                  ? 'bg-rose-950 text-white hover:bg-rose-800 shadow-md transform hover:-translate-y-0.5' 
+                  : 'bg-rose-100 text-white cursor-not-allowed'}`}
+            >
+              <Send size={18} />
+            </button>
+          </div>
+
+          <div className="text-center">
+            <p className="text-[10px] text-rose-300 tracking-wider">
+              DESIGNED BY AI &bull; CURATED FOR YOU
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
